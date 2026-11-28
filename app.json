@@ -1,0 +1,46 @@
+{
+  "expo": {
+    "name": "타바타 타이머",
+    "slug": "tabata-timer",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#1c1c1e",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.mytabata.timer"
+    },
+    "android": {
+      "package": "com.mytabata.timer",
+      "permissions": [
+        "VIBRATE",
+        "WAKE_LOCK"
+      ],
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1c1c1e"
+      }
+    },
+    "plugins": [
+      "expo-audio",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#1c1c1e"
+        }
+      ]
+    ],
+    "extra": {
+      "updateRepo": ""
+    },
+    "icon": "./assets/icon.png",
+    "web": {
+      "favicon": "./assets/favicon.png"
+    }
+  }
+}
