@@ -1,0 +1,93 @@
+yaml
+name: Build APK
+
+# 새 버전 만드는 법 (둘 중 하나)
+#  1) GitHub 웹: Actions → Build APK → Run workflow → 버전 입력(예: 1.0.1)
+#  2) git:  git tag v1.0.1 && git push origin v1.0.1
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '버전 (예: 1.0.1) — 이전보다 큰 숫자여야 업데이트로 인식돼요'
+        required: true
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 버전 정하기
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then V="${{ inputs.version }}"; else V="${GITHUB_REF_NAME}"; fi
+          V="${V#v}"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 17
+
+      - name: 패키지 설치
+        run: npm ci
+
+      - name: app.json에 버전 기록
+        run: node scripts/stamp-version.js "${{ steps.v.outputs.version }}" "${{ github.run_number }}" "${{ github.repository }}"
+
+      - name: 안드로이드 프로젝트 생성
+        run: npx expo prebuild --platform android --no-install --clean
+        env:
+          CI: 1
+
+      - name: APK 빌드
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: 서명
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          V="${{ steps.v.outputs.version }}"
+          SRC=android/app/build/outputs/apk/release/app-release.apk
+          OUT="tabata-timer-v$V.apk"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.keystore" \
+              --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD \
+              --out "$OUT" "$SRC"
+            rm -f "$RUNNER_TEMP/release.keystore"
+          else
+            echo "::warning::서명 키 secret이 없어서 기본 디버그 키로 서명했어요. README의 '서명 키 등록'을 해 두세요."
+            cp "$SRC" "$OUT"
+          fi
+          "$BT/apksigner" verify --print-certs "$OUT"
+          echo "APK=$OUT" >> "$GITHUB_ENV"
+
+      - name: 릴리스에 APK 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.v.outputs.version }}
+          name: 타바타 타이머 v${{ steps.v.outputs.version }}
+          files: ${{ env.APK }}
+          generate_release_notes: true
+          make_latest: true
