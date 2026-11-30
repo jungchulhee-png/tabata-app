@@ -115,9 +115,9 @@ function Main() {
     toast('업데이트 확인 중…');
     const r = await checkForUpdate();
     if (r.status === 'new') setUpdate(r);
-    else if (r.status === 'latest') toast('최신 버전이에요');
+    else if (r.status === 'latest') toast(`최신 버전이에요 (v${APP_VERSION})`);
     else if (r.status === 'off') toast('업데이트 확인은 GitHub에서 빌드한 앱에서 돼요');
-    else toast('확인하지 못했어요. 인터넷 연결을 확인해 주세요');
+    else toast(`확인하지 못했어요 (${r.reason || '알 수 없음'})`);
   };
 
   const goSetup = () => {
